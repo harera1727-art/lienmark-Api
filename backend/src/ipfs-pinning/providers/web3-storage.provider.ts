@@ -75,12 +75,14 @@ export class Web3StorageProvider extends BaseHttpPinProvider {
     body?: Buffer;
   }): Promise<T> {
     return new Promise((resolve, reject) => {
+      const timeoutMs = config.IPFS_PROVIDER_TIMEOUT_MS;
       const req = https.request(
         {
           hostname: WEB3_STORAGE_API_HOST,
           path: options.path,
           method: options.method,
           headers: options.headers,
+          timeout: timeoutMs,
         },
         res => {
           const chunks: Buffer[] = [];
@@ -105,6 +107,10 @@ export class Web3StorageProvider extends BaseHttpPinProvider {
         },
       );
       req.on('error', reject);
+      req.on('timeout', () => {
+        req.destroy();
+        reject(new Error(`web3.storage request timed out after ${timeoutMs}ms`));
+      });
       if (options.body) req.write(options.body);
       req.end();
     });
