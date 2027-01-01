@@ -20,18 +20,18 @@ export class UserProfileEntity {
   /**
    * Unique identifier (UUID)
    */
-  id: string;
+  id!: string;
 
   /**
    * Stellar wallet address (G-prefixed, 56 characters)
    * Serves as the primary authentication identifier
    */
-  walletAddress: string;
+  walletAddress!: string;
 
   /**
    * Display name for the user
    */
-  name: string;
+  name!: string;
 
   /**
    * User biography/description
@@ -41,7 +41,7 @@ export class UserProfileEntity {
   /**
    * Type of user (freelancer, client, or both)
    */
-  userType: UserType;
+  userType!: UserType;
 
   /**
    * Profile image URL
@@ -56,22 +56,22 @@ export class UserProfileEntity {
   /**
    * Overall rating (0-5 scale)
    */
-  rating: number;
+  rating!: number;
 
   /**
    * Total number of ratings received
    */
-  ratingCount: number;
+  ratingCount!: number;
 
   /**
    * Number of completed jobs/contracts
    */
-  completedJobs: number;
+  completedJobs!: number;
 
   /**
    * Account status
    */
-  status: UserStatus;
+  status!: UserStatus;
 
   /**
    * Skills or expertise tags (for freelancers)
@@ -101,17 +101,17 @@ export class UserProfileEntity {
   /**
    * User verification status
    */
-  isVerified: boolean;
+  isVerified!: boolean;
 
   /**
    * Timestamp when the profile was created
    */
-  createdAt: Date;
+  createdAt!: Date;
 
   /**
    * Timestamp when the profile was last updated
    */
-  updatedAt: Date;
+  updatedAt!: Date;
 
   /**
    * Timestamp of last activity
