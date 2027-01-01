@@ -303,11 +303,18 @@ export class SorobanEventIndexerService
     if (!this.redis) return;
     try {
       const score = event.ledger * LEDGER_INDEX_MULTIPLIER + indexInLedger;
-      await this.redis
+      const results = await this.redis
         .multi()
         .set(this.eventKey(event.eventId), JSON.stringify(event))
         .zadd(this.eventsIndexKey(), score, event.eventId)
         .exec();
+      if (!results) {
+        throw new Error('Redis transaction aborted (exec() returned null)');
+      }
+      const failedCommand = results.find(([err]) => err);
+      if (failedCommand) {
+        throw new Error(`Redis transaction command failed: ${failedCommand[0]!.message}`);
+      }
     } catch (err) {
       this.logger.warn('Failed to store event in Redis', err);
     }
