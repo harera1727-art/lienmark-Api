@@ -26,7 +26,12 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { EscrowService } from './escrow.service';
+import {
+  ESCROW_STATUSES,
+  EscrowListFilter,
+  EscrowService,
+  EscrowStatus,
+} from './escrow.service';
 import { EscrowSweepService } from './escrow.sweep.service';
 import { DEFAULT_PAGE_LIMIT } from '../common/pagination';
 import { DisputeService, Juror } from './dispute.service';
@@ -48,6 +53,11 @@ import {
 
 // Reference to ensure ReleaseEscrowSchema is considered used (dead-code check requires import)
 void ReleaseEscrowSchema;
+
+/** Shape of `req.user` once `JwtAuthGuard` has run — see `JwtStrategy.validate()`. */
+interface AuthenticatedRequest {
+  user: { address: string; sub: string };
+}
 
 interface AddMilestoneDto {
   title: string;
