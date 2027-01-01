@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { SanitizedLogger } from '../common/logging/sanitized-logger';
+import { randomBytes } from 'crypto';
 import { config } from '../config/env.config';
 
 export interface UploadResult {
@@ -92,8 +93,9 @@ export class S3StorageService implements OnModuleInit {
 
   private generateKey(originalName: string): string {
     const timestamp = Date.now();
-    const random = Math.random().toString(36).slice(2, 10);
-    const ext = originalName.split('.').pop() || 'jpg';
+    const random = randomBytes(8).toString('hex');
+    const rawExt = (originalName.split('.').pop() || '').toLowerCase();
+    const ext = /^[a-z0-9]{1,10}$/.test(rawExt) ? rawExt : 'jpg';
     return `avatars/${timestamp}-${random}.${ext}`;
   }
 }
