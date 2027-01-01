@@ -58,13 +58,27 @@ export class LedgerCursorService implements OnModuleInit {
   async getCursor(contractId: string): Promise<LedgerCheckpoint | undefined> {
     const key = this.cursorKey(contractId);
     if (this.redis) {
+      let raw: string | null;
       try {
-        const raw = await this.redis.get(key);
-        if (!raw) return undefined;
-        const parsed = JSON.parse(raw) as LedgerCheckpoint;
-        return { ...parsed, updatedAt: new Date(parsed.updatedAt) };
+        raw = await this.redis.get(key);
       } catch (err) {
         this.logFallback('getCursor', err);
+        return this.checkpoints.get(key);
+      }
+      if (!raw) return undefined;
+      try {
+        const parsed = JSON.parse(raw) as LedgerCheckpoint;
+        const updatedAt = new Date(parsed.updatedAt);
+        if (Number.isNaN(updatedAt.getTime())) {
+          this.logger.warn(`Ignoring corrupt ledger cursor for ${contractId}: invalid updatedAt`);
+          return undefined;
+        }
+        return { ...parsed, updatedAt };
+      } catch (err) {
+        this.logger.warn(
+          `Ignoring corrupt ledger cursor for ${contractId}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        return undefined;
       }
     }
 
