@@ -11,6 +11,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { SanitizedLogger } from '../common/logging/sanitized-logger';
+import { randomBytes } from 'crypto';
 import { AuditService } from '../audit/audit.service';
 import { Redis } from 'ioredis';
 import { REDIS_CLIENT } from '../common/redis/redis.module';
@@ -302,7 +303,7 @@ export class DisputeSagaService implements OnModuleInit, OnModuleDestroy {
         }
       }
 
-      const sagaId = `saga-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const sagaId = `saga-${Date.now()}-${randomBytes(3).toString('hex')}`;
       const now = toUtcIsoString(getCurrentUtcDate());
 
       const saga: DisputeSaga = {
