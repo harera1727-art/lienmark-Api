@@ -66,7 +66,10 @@ export class StellarProtocolCompatibilityService implements OnModuleInit {
     try {
       const server = buildSorobanServer(rpcUrl);
       const { protocolVersion: rawVersion } = await server.getNetwork();
-      const protocolVersion = Number.parseInt(rawVersion, 10);
+      const rawVersionText = String(rawVersion).trim();
+      const protocolVersion = /^\d+$/.test(rawVersionText)
+        ? Number.parseInt(rawVersionText, 10)
+        : NaN;
       const compatible =
         Number.isFinite(protocolVersion) &&
         protocolVersion >= minSupported &&
