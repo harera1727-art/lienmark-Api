@@ -16,6 +16,14 @@ import { buildSorobanServer } from '../stellar/soroban.helper';
 import { SorobanMetricsService } from '../monitoring/soroban-metrics.service';
 import { wrapSorobanRpc } from '../monitoring/soroban-rpc-metrics.interceptor';
 
+function parseLedgerCursor(raw: string | null | undefined): number {
+  if (!raw) return 0;
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return 0;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
+}
+
 export interface IndexedSorobanEvent {
   eventId: string;
   ledger: number;
@@ -317,7 +325,7 @@ export class SorobanEventIndexerService
     if (this.redis) {
       try {
         const raw = await this.redis.get(this.cursorKey());
-        return raw ? parseInt(raw, 10) : 0;
+        return parseLedgerCursor(raw);
       } catch {
         // fall through
       }
@@ -331,7 +339,7 @@ export class SorobanEventIndexerService
       // Only ever advance the cursor. A stale write must never move it backward.
       const cursorKey = this.cursorKey();
       const raw = await this.redis.get(cursorKey);
-      const current = raw ? parseInt(raw, 10) : 0;
+      const current = parseLedgerCursor(raw);
       if (ledger <= current) return;
       await this.redis.set(cursorKey, ledger.toString());
     } catch {
