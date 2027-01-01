@@ -9,6 +9,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { SanitizedLogger } from '../common/logging/sanitized-logger';
+import { randomBytes } from 'crypto';
 import { Redis } from 'ioredis';
 import { REDIS_CLIENT } from '../common/redis/redis.module';
 import { IpfsPinningService } from '../ipfs-pinning/ipfs-pinning.service';
@@ -46,7 +47,7 @@ export class DeliverableService {
   async upload(dto: UploadDeliverableDto, requester: string): Promise<Deliverable> {
     await this.assertMayDeliver(dto, requester);
 
-    const id = `del-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const id = `del-${Date.now()}-${randomBytes(3).toString('hex')}`;
     const now = new Date().toISOString();
 
     let cid: string;
@@ -300,7 +301,7 @@ export class DeliverableService {
     const deliverable = await this.findById(deliverableId);
     const gig = await this.gigService.findById(deliverable.gigId);
     const comment = {
-      id: `cmt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id: `cmt-${Date.now()}-${randomBytes(3).toString('hex')}`,
       deliverableId,
       authorAddress,
       body: trimmed,
