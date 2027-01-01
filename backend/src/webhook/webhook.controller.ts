@@ -1,9 +1,13 @@
-import { Controller, Post, Delete, Body, Param } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiParam } from '@nestjs/swagger';
+import { Controller, Post, Delete, Body, Param, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse, ApiBody, ApiParam } from '@nestjs/swagger';
 import { WebhookService } from './webhook.service';
 import { RegisterWebhookDto, RegisterWebhookSchema } from './webhook.dto';
+import { JwtAuthGuard } from '../auth/auth.guard';
+import { AdminGuard } from '../admin/admin.guard';
 
 @ApiTags('Webhooks')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard, AdminGuard)
 @Controller('webhooks')
 export class WebhookController {
   constructor(private readonly webhookService: WebhookService) {}
