@@ -218,6 +218,10 @@ export class ReputationService {
   async getLeaderboard(
     limit: number = REPUTATION_LEADERBOARD_DEFAULT_LIMIT,
   ): Promise<ReputationScoreView[]> {
+    const safeLimit =
+      typeof limit === 'number' && Number.isFinite(limit) && limit > 0
+        ? Math.floor(limit)
+        : REPUTATION_LEADERBOARD_DEFAULT_LIMIT;
     const now = new Date();
     const all = await this.store.findAll();
     return all
@@ -226,7 +230,7 @@ export class ReputationService {
         (a, b) =>
           b.score - a.score || b.eventCount - a.eventCount || a.address.localeCompare(b.address),
       )
-      .slice(0, limit)
+      .slice(0, safeLimit)
       .map(record => this.toView(record));
   }
 
