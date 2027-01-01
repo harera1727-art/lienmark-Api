@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { Transform } from 'stream';
 import * as crypto from 'crypto';
@@ -55,10 +55,29 @@ export class AuditExportController {
     @Query('endDate') endDate?: string,
     @Query('escrowId') escrowId?: string,
   ): Promise<void> {
+    if (format !== 'csv' && format !== 'json') {
+      throw new BadRequestException("format must be 'csv' or 'json'");
+    }
+    const parseDate = (value: string | undefined, name: string): string | undefined => {
+      if (value === undefined || value.trim() === '') return undefined;
+      if (Number.isNaN(new Date(value).getTime())) {
+        throw new BadRequestException(`${name} must be a valid ISO 8601 date`);
+      }
+      return value;
+    };
+    const validatedStartDate = parseDate(startDate, 'startDate');
+    const validatedEndDate = parseDate(endDate, 'endDate');
+    if (
+      validatedStartDate &&
+      validatedEndDate &&
+      new Date(validatedStartDate).getTime() > new Date(validatedEndDate).getTime()
+    ) {
+      throw new BadRequestException('startDate must be on or before endDate');
+    }
     const { stream, contentType, filename } = await this.auditExportService.exportLogs({
       format,
-      startDate,
-      endDate,
+      startDate: validatedStartDate,
+      endDate: validatedEndDate,
       escrowId,
     });
 
