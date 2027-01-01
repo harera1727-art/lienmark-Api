@@ -19,7 +19,7 @@ export function excludeSoftDeleted<T extends SoftDeletable>(items: T[]): T[] {
 export function withSoftDeleteFilter(sqlQuery: string, tableAlias = ''): string {
   const col = tableAlias ? `${tableAlias}.deleted_at` : 'deleted_at';
   const condition = `${col} IS NULL`;
-  return sqlQuery.toLowerCase().includes('where')
+  return /\bwhere\b/i.test(sqlQuery)
     ? `${sqlQuery} AND ${condition}`
     : `${sqlQuery} WHERE ${condition}`;
 }
