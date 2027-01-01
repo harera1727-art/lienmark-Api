@@ -610,7 +610,7 @@ export class UserProfileController {
   }
 
   @Post(':id/verify')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Verify a user profile',
