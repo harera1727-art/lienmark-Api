@@ -31,6 +31,7 @@ import {
   AcceptGigSchema,
   CreateGigDto,
   CreateGigSchema,
+  SearchGigsQuery,
   SearchGigsSchema,
   UpdateGigDto,
   UpdateGigSchema,
