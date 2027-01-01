@@ -33,10 +33,13 @@ const CSV_HEADERS = [
 function escapeCsvField(value: unknown): string {
   if (value === null || value === undefined) return '';
   const str = typeof value === 'string' ? value : JSON.stringify(value);
-  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-    return `"${str.replace(/"/g, '""')}"`;
+  // Prevent spreadsheet formula injection by prefixing cells that start with a formula
+  // trigger character with an apostrophe.
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  if (safe.includes(',') || safe.includes('"') || safe.includes('\n') || safe.includes('\r')) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return str;
+  return safe;
 }
 
 function formatCsvRow(row: Record<string, unknown>): string {
