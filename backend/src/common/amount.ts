@@ -44,6 +44,9 @@ export function parseAmount(value: unknown): BigNumber {
   if (bn.isNaN()) {
     throw new Error(`Invalid amount: ${value} is not a valid number`);
   }
+  if (!bn.isFinite()) {
+    throw new Error(`Invalid amount: ${value} is not a finite number`);
+  }
   return bn;
 }
 
