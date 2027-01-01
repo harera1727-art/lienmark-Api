@@ -1,4 +1,15 @@
+import { Inject, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
+import {
+  ConnectedSocket,
+  MessageBody,
+  OnGatewayConnection,
+  OnGatewayDisconnect,
+  SubscribeMessage,
+  WebSocketGateway,
+  WebSocketServer,
+} from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import { SanitizedLogger } from '../common/logging/sanitized-logger';
 import { Redis } from 'ioredis';
 import { REDIS_CLIENT } from '../common/redis/redis.module';
 import { OUTBOX_GATEWAY_CHANNEL } from '../outbox/outbox-publisher.service';
@@ -362,6 +373,15 @@ export class MilestoneNotificationsGateway
     }
 
     this.server?.to(`gig:${gigId}`).emit('milestone:update', payload);
+  }
+
+  /** Pushes a read-state change to every session connected for this wallet. */
+  async broadcastNotificationRead(address: string, notificationIds: string[]): Promise<void> {
+    if (this.draining || notificationIds.length === 0) return;
+    this.server?.to(`wallet:${address}`).emit('notification:read', {
+      address,
+      notificationIds,
+    });
   }
 
   emitDeliverableUploaded(gigId: string, type: string, data: unknown) {
