@@ -384,7 +384,16 @@ export class OutboxService {
       for (const key of keys) {
         const raw = await this.redis.get(key);
         if (!raw) continue;
-        const event = JSON.parse(raw) as OutboxEvent;
+        let event: OutboxEvent;
+        try {
+          event = JSON.parse(raw) as OutboxEvent;
+        } catch (err) {
+          failed.push({
+            id: key.slice(EVENT_KEY_PREFIX.length),
+            reason: `Invalid outbox event JSON: ${err instanceof Error ? err.message : String(err)}`,
+          });
+          continue;
+        }
         if (event.status !== 'failed') continue;
         try {
           const reset: OutboxEvent = {
@@ -394,11 +403,18 @@ export class OutboxService {
             lastError: undefined,
             nextAttemptAt: Date.now(),
           };
-          await this.redis
+          const results = await this.redis
             .multi()
             .set(this.eventKey(event.id), JSON.stringify(reset))
             .zadd(PENDING_KEY, reset.nextAttemptAt, event.id)
             .exec();
+          if (!results) {
+            throw new Error('Redis transaction aborted (exec() returned null)');
+          }
+          const failedCommand = results.find(([err]) => err);
+          if (failedCommand) {
+            throw new Error(`Redis transaction command failed: ${failedCommand[0]!.message}`);
+          }
           succeeded.push(event.id);
         } catch (err) {
           failed.push({
@@ -439,7 +455,7 @@ export class OutboxService {
   // ══════════════════════════════════════════════════════════════════════════
 
   async createEvent(eventType: OutboxEventType, payload: string): Promise<LegacyOutboxEvent> {
-    const id = `obx-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+    const id = `obx-${Date.now()}-${randomUUID().slice(0, 8)}`;
     const now = new Date();
     const event: LegacyOutboxEvent = {
       id,
