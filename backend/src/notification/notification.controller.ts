@@ -1,9 +1,13 @@
-import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, UseGuards, Req, ForbiddenException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { NotificationService } from './notification.service';
 import { UpdatePreferenceSchema } from './notification.dto';
 import type { UpdatePreferenceDto } from './notification.dto';
 import { JwtAuthGuard } from '../auth/auth.guard';
+
+interface AuthenticatedRequest {
+  user?: { address?: string };
+}
 
 @ApiTags('Notifications')
 @ApiBearerAuth('JWT-auth')
@@ -19,7 +23,8 @@ export class NotificationController {
   })
   @ApiParam({ name: 'address', description: 'User Stellar address' })
   @ApiResponse({ status: 200, description: 'Current notification preferences' })
-  getPreferences(@Param('address') address: string) {
+  getPreferences(@Param('address') address: string, @Req() req: AuthenticatedRequest) {
+    this.assertOwner(address, req);
     return this.notificationService.getPreferences(address);
   }
 
@@ -45,8 +50,19 @@ export class NotificationController {
     },
   })
   @ApiResponse({ status: 200, description: 'Updated notification preferences' })
-  updatePreferences(@Param('address') address: string, @Body() body: UpdatePreferenceDto) {
+  updatePreferences(
+    @Param('address') address: string,
+    @Body() body: UpdatePreferenceDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    this.assertOwner(address, req);
     // Without this a value like "false" was stored as is and, being truthy, kept the channel on.
     return this.notificationService.updatePreferences(address, UpdatePreferenceSchema.parse(body));
+  }
+
+  private assertOwner(address: string, req: AuthenticatedRequest): void {
+    if (req.user?.address !== address) {
+      throw new ForbiddenException('You can only access your own notification preferences');
+    }
   }
 }
