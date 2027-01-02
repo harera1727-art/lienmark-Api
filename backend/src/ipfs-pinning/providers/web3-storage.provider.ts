@@ -63,9 +63,16 @@ export class Web3StorageProvider extends BaseHttpPinProvider {
   }
 
   private parseRetryAfter(header: string | string[] | undefined): number | undefined {
-    if (!header || Array.isArray(header)) return undefined;
-    const seconds = parseInt(header, 10);
-    return Number.isFinite(seconds) ? seconds : undefined;
+    if (!header) return undefined;
+    const raw = Array.isArray(header) ? header[0] : header;
+    if (!raw) return undefined;
+    const trimmed = raw.trim();
+    if (/^\d+$/.test(trimmed)) return Number(trimmed);
+    const dateMs = Date.parse(trimmed);
+    if (!Number.isNaN(dateMs)) {
+      return Math.max(0, Math.ceil((dateMs - Date.now()) / 1000));
+    }
+    return undefined;
   }
 
   private request<T = void>(options: {
@@ -75,12 +82,14 @@ export class Web3StorageProvider extends BaseHttpPinProvider {
     body?: Buffer;
   }): Promise<T> {
     return new Promise((resolve, reject) => {
+      const timeoutMs = config.IPFS_PROVIDER_TIMEOUT_MS;
       const req = https.request(
         {
           hostname: WEB3_STORAGE_API_HOST,
           path: options.path,
           method: options.method,
           headers: options.headers,
+          timeout: timeoutMs,
         },
         res => {
           const chunks: Buffer[] = [];
@@ -105,6 +114,10 @@ export class Web3StorageProvider extends BaseHttpPinProvider {
         },
       );
       req.on('error', reject);
+      req.on('timeout', () => {
+        req.destroy();
+        reject(new Error(`web3.storage request timed out after ${timeoutMs}ms`));
+      });
       if (options.body) req.write(options.body);
       req.end();
     });

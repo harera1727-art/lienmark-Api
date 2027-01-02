@@ -28,8 +28,8 @@ export class PlatformBalanceService {
     }
 
     try {
-      const balanceXlm = await this.stellarService.getBalance(platformAddress);
-      const balance = parseFloat(balanceXlm);
+      const balanceXlm = (await this.stellarService.getBalance(platformAddress)).trim();
+      const balance = /^\d+(?:\.\d+)?$/.test(balanceXlm) ? Number(balanceXlm) : NaN;
 
       const lowBalanceThreshold = config.STELLAR_LOW_BALANCE_THRESHOLD;
       const criticalBalanceThreshold = config.STELLAR_CRITICAL_BALANCE_THRESHOLD;

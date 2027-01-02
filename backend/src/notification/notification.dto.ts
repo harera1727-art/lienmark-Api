@@ -22,7 +22,9 @@ export type UpdatePreferenceDto = z.infer<typeof UpdatePreferenceSchema>;
 
 export const SendNotificationSchema = z.object({
   recipientEmail: z.string().email(),
-  recipientAddress: z.string().min(1),
+  recipientAddress: z
+    .string()
+    .regex(/^G[A-Z2-7]{55}$/, 'recipientAddress must be a valid Stellar address'),
   subject: z.string().min(1),
   body: z.string().min(1),
   type: z.enum(['dispute_opened', 'evidence_required', 'dispute_resolved', 'deadline_warning']),

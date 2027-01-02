@@ -14,7 +14,14 @@ export class TrackedContracts {
       const mtime = statSync(this.path).mtimeMs;
       if (mtime !== this.lastMtimeMs) {
         const parsed = JSON.parse(readFileSync(this.path, 'utf8'));
-        const next = new Set<string>(parsed.contractIds ?? []);
+        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.contractIds)) {
+          throw new Error('contracts config must be an object with a contractIds array');
+        }
+        const next = new Set<string>(
+          parsed.contractIds
+            .filter((id: unknown): id is string => typeof id === 'string' && id.trim().length > 0)
+            .map((id: string) => id.trim()),
+        );
         this.logDiff(this.ids, next);
         this.ids = next;
         this.lastMtimeMs = mtime;

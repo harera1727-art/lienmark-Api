@@ -53,7 +53,8 @@ export const EVENTS_DEAD_LETTERED_TOTAL = 'events_dead_lettered_total';
 export function getEventIdentity(event: SorobanEvent): { txHash?: string; eventIndex?: number } {
   const segments = event.id?.split('-') ?? [];
   const last = segments[segments.length - 1];
-  const parsedIndex = last === undefined ? NaN : Number.parseInt(last, 16);
+  const parsedIndex =
+    last !== undefined && /^[0-9a-fA-F]+$/.test(last) ? Number.parseInt(last, 16) : NaN;
 
   return {
     txHash: event.txHash ?? (segments.length > 1 ? segments.slice(0, -1).join('-') : undefined),

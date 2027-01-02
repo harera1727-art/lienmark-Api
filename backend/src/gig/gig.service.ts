@@ -8,7 +8,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { SanitizedLogger } from '../common/logging/sanitized-logger';
-import { createHash } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import { Redis } from 'ioredis';
 import { REDIS_CLIENT } from '../common/redis/redis.module';
 import {
@@ -83,7 +83,7 @@ export class GigService implements OnModuleInit {
   }
 
   async create(dto: CreateGigDto): Promise<Gig> {
-    const id = `gig-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const id = `gig-${Date.now()}-${randomBytes(3).toString('hex')}`;
     const now = new Date();
     const windowHours = dto.responseWindowHours ?? DEFAULT_RESPONSE_WINDOW_HOURS;
 

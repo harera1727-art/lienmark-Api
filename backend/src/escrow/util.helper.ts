@@ -1,9 +1,11 @@
+import { randomBytes } from 'crypto';
+
 /**
  * Generate a unique identifier with a descriptive prefix.
- * Uses timestamp + random suffix since the `uuid` package is not a dependency.
+ * Uses timestamp + crypto random suffix since the `uuid` package is not a dependency.
  */
 export function generateId(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}-${Date.now()}-${randomBytes(4).toString('hex')}`;
 }
 
 /**

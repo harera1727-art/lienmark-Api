@@ -5,7 +5,11 @@ const items = Array.from({ length: 250 }, (_, index) => index + 1);
 describe('pagination', () => {
   describe('normalizePagination', () => {
     it('applies the default page and limit when omitted', () => {
-      expect(normalizePagination()).toEqual({ page: 1, limit: DEFAULT_PAGE_LIMIT });
+      expect(normalizePagination()).toEqual({
+        page: 1,
+        limit: DEFAULT_PAGE_LIMIT,
+        pageSize: DEFAULT_PAGE_LIMIT,
+      });
     });
 
     it('clamps page to a minimum of 1', () => {
@@ -23,6 +27,7 @@ describe('pagination', () => {
       expect(normalizePagination({ page: Number.NaN, limit: Number.POSITIVE_INFINITY })).toEqual({
         page: 1,
         limit: DEFAULT_PAGE_LIMIT,
+        pageSize: DEFAULT_PAGE_LIMIT,
       });
     });
   });

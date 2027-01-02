@@ -146,18 +146,45 @@ export class HealthService {
   }
 
   private async checkStellar(): Promise<boolean> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      config.STELLAR_HEALTH_CHECK_TIMEOUT_MS,
+    );
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(
-        () => controller.abort(),
-        config.STELLAR_HEALTH_CHECK_TIMEOUT_MS,
-      );
       const url = config.STELLAR_HORIZON_URL;
       const r = await fetch(`${url}/`, { signal: controller.signal });
-      clearTimeout(timeoutId);
       return r.ok;
     } catch {
       return false;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  /** Checks the configured Soroban RPC endpoint via JSON-RPC getHealth. */
+  private async checkSorobanRpc(): Promise<boolean> {
+    const rpcUrl = config.SOROBAN_RPC_URL;
+    if (!rpcUrl) return true;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      config.STELLAR_HEALTH_CHECK_TIMEOUT_MS,
+    );
+    try {
+      const r = await fetch(rpcUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getHealth' }),
+        signal: controller.signal,
+      });
+      if (!r.ok) return false;
+      const body = (await r.json()) as { result?: { status?: string } };
+      return body?.result?.status === 'healthy';
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
@@ -224,11 +251,11 @@ export class HealthService {
 
   /** Soroban RPC node health indicator for Terminus */
   private async checkSorobanRpcIndicator(): Promise<HealthIndicatorResult> {
-    const isHealthy = await this.checkStellar();
+    const isHealthy = await this.checkSorobanRpc();
     return {
       soroban_rpc: {
         status: isHealthy ? 'up' : 'down',
-        url: config.STELLAR_HORIZON_URL,
+        url: config.SOROBAN_RPC_URL,
       },
     };
   }

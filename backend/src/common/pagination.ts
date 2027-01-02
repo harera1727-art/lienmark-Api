@@ -66,7 +66,9 @@ function positiveInteger(value: number | undefined, fallback: number): number {
  * `Array.prototype.slice`'s negative-start behaviour into reading from the end
  * of the list. `limit` and `pageSize` are clamped to `[1, MAX_PAGE_LIMIT]`.
  */
-export function normalizePagination(query: PaginationQuery = {}): Required<PaginationQuery> {
+export function normalizePagination(
+  query: PaginationQuery = {},
+): { page: number; limit: number; pageSize: number } {
   const rawLimit = query.pageSize !== undefined ? query.pageSize : query.limit;
   const clampedLimit = Math.min(positiveInteger(rawLimit, DEFAULT_PAGE_LIMIT), MAX_PAGE_LIMIT);
   return {

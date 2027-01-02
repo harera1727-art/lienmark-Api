@@ -76,9 +76,10 @@ export class RpcFailoverService {
   }
 
   private async checkHorizonEndpoint(endpoint: EndpointStatus): Promise<void> {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(
+      timeoutId = setTimeout(
         () => controller.abort(),
         config.STELLAR_HEALTH_CHECK_TIMEOUT_MS,
       );
@@ -86,8 +87,6 @@ export class RpcFailoverService {
       const response = await fetch(`${endpoint.url}/ledgers?order=desc&limit=1`, {
         signal: controller.signal,
       });
-
-      clearTimeout(timeoutId);
 
       if (response.ok) {
         endpoint.healthy = true;
@@ -110,14 +109,16 @@ export class RpcFailoverService {
 
       this.maybeSwitchHorizonEndpoint(endpoint);
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
       endpoint.lastChecked = new Date();
     }
   }
 
   private async checkSorobanEndpoint(endpoint: EndpointStatus): Promise<void> {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(
+      timeoutId = setTimeout(
         () => controller.abort(),
         config.STELLAR_HEALTH_CHECK_TIMEOUT_MS,
       );
@@ -132,8 +133,6 @@ export class RpcFailoverService {
         }),
         signal: controller.signal,
       });
-
-      clearTimeout(timeoutId);
 
       if (response.ok) {
         const data = (await response.json()) as any;
@@ -164,6 +163,7 @@ export class RpcFailoverService {
 
       this.maybeSwitchSorobanEndpoint(endpoint);
     } finally {
+      if (timeoutId) clearTimeout(timeoutId);
       endpoint.lastChecked = new Date();
     }
   }

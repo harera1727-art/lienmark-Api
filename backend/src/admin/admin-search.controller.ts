@@ -57,8 +57,16 @@ export class AdminSearchController {
       throw err;
     }
 
-    const safeOffset = Math.max(0, Number(offset) || 0);
-    const safeLimit = Math.min(Math.max(1, Number(limit) || DEFAULT_LIMIT), MAX_LIMIT);
+    const parsedOffset = Number(offset);
+    const safeOffset =
+      offset === undefined || offset === null || !Number.isFinite(parsedOffset)
+        ? 0
+        : Math.min(Math.max(Math.floor(parsedOffset), 0), 100_000);
+    const parsedLimit = Number(limit);
+    const safeLimit =
+      limit === undefined || limit === null || !Number.isFinite(parsedLimit)
+        ? DEFAULT_LIMIT
+        : Math.min(Math.max(Math.floor(parsedLimit), 1), MAX_LIMIT);
     return this.adminService.searchWallets(validated.q, { offset: safeOffset, limit: safeLimit });
   }
 }

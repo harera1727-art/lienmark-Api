@@ -97,6 +97,7 @@ export class IpfsPinningController {
   }
 
   @Delete(':cid')
+  @UseGuards(AdminGuard)
   @ApiOperation({
     summary: 'Unpin content from every provider currently holding it',
     description:

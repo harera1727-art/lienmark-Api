@@ -364,10 +364,18 @@ export class UserProfileController {
   ) {
     const safeOffset = Math.max(0, Number(offset) || 0);
     const safeLimit = Math.min(Math.max(1, Number(limit) || DEFAULT_PAGE_LIMIT), 100);
+    const rawMinRating = minRating === undefined || minRating === null ? '' : String(minRating).trim();
+    const parsedMinRating = rawMinRating === '' ? undefined : Number(rawMinRating);
+    if (
+      parsedMinRating !== undefined &&
+      (!Number.isFinite(parsedMinRating) || parsedMinRating < 0 || parsedMinRating > 5)
+    ) {
+      throw new BadRequestException('minRating must be a number between 0 and 5');
+    }
     const page = await this.userProfileService.findAll({
       userType,
       status,
-      minRating: minRating ? parseFloat(minRating.toString()) : undefined,
+      minRating: parsedMinRating,
       offset: safeOffset,
       limit: safeLimit,
     });
@@ -610,7 +618,7 @@ export class UserProfileController {
   }
 
   @Post(':id/verify')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AdminGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Verify a user profile',

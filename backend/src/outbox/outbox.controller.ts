@@ -1,14 +1,15 @@
-import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { OutboxService } from './outbox.service';
 import { OutboxEventState, OutboxEventType } from './outbox.entity';
 import { CreateOutboxEventSchema } from './outbox.dto';
 import { JwtAuthGuard } from '../auth/auth.guard';
+import { AdminGuard } from '../admin/admin.guard';
 
 @ApiTags('Outbox')
 @ApiBearerAuth('JWT-auth')
 @Controller()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, AdminGuard)
 export class OutboxController {
   constructor(private readonly outboxService: OutboxService) {}
 
@@ -54,8 +55,17 @@ export class OutboxController {
     },
   })
   @ApiResponse({ status: 201, description: 'Outbox event created' })
-  async createEvent(@Body() body: typeof CreateOutboxEventSchema._type) {
-    return this.outboxService.createEvent(body.eventType as OutboxEventType, body.payload);
+  async createEvent(@Body() body: unknown) {
+    const parsed = CreateOutboxEventSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(
+        parsed.error.errors[0]?.message ?? 'Invalid outbox event payload',
+      );
+    }
+    return this.outboxService.createEvent(
+      parsed.data.eventType as OutboxEventType,
+      parsed.data.payload,
+    );
   }
 
   @Post('admin/outbox/replay/:id')
