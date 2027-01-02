@@ -1,3 +1,4 @@
+import { sumAmounts as sumXlmAmounts } from '../common/amount';
 import { randomBytes } from 'crypto';
 
 /**
@@ -14,6 +15,5 @@ export function generateId(prefix: string): string {
  * a production system would use BigInt or a decimal library for precision.
  */
 export function sumAmounts(amounts: string[]): string {
-  const total = amounts.reduce((acc, a) => acc + Number(a || 0), 0);
-  return Number.isInteger(total) ? String(total) : String(parseFloat(total.toFixed(7)));
+  return sumXlmAmounts(amounts.map(a => a || '0'));
 }
