@@ -10,6 +10,7 @@ import {
   PUSH_PAYLOAD_LIMIT_BYTES,
   PushPayload,
 } from './push-payload';
+import { NotificationPayload, NotificationType } from './notification.types';
 
 /** Redis hash of the preferences a wallet has changed: `notifications:preferences:<address>`. */
 export const PREFERENCES_KEY_PREFIX = 'notifications:preferences:';
@@ -83,6 +84,15 @@ interface PushContent {
   /** In-app page with the full details. */
   url: string;
   type: 'dispute' | 'milestone' | 'security';
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 @Injectable()
@@ -162,6 +172,36 @@ export class NotificationService {
 
     this.logger.log(`Updated notification preferences for ${address}`);
     return this.getPreferences(address);
+  }
+
+  /**
+   * Generic notification dispatch used by domain services (e.g. deliverable comments).
+   * Respects the recipient's channel preferences and uses the shared retry/dead-letter path.
+   */
+  async notify(payload: NotificationPayload): Promise<boolean> {
+    const prefs = await this.getPreferences(payload.recipientAddress);
+    if (!prefs.emailEnabled && !prefs.pushEnabled) return false;
+
+    const category =
+      payload.type === NotificationType.DELIVERABLE_COMMENT_ADDED
+        ? 'milestoneNotifications'
+        : 'disputeAlerts';
+    if (category === 'milestoneNotifications' && !prefs.milestoneNotifications) return false;
+    if (category === 'disputeAlerts' && !prefs.disputeAlerts) return false;
+
+    const subject = `TrustFlow: ${payload.type.replace(/_/g, ' ')}`;
+    return this.deliver(
+      payload.recipientAddress,
+      category,
+      prefs,
+      subject,
+      `<p>${escapeHtml(payload.message)}</p>`,
+      {
+        body: payload.message,
+        url: this.appUrl(),
+        type: category === 'milestoneNotifications' ? 'milestone' : 'dispute',
+      },
+    );
   }
 
   /**
