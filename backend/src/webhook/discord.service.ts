@@ -1,5 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { SanitizedLogger } from '../common/logging/sanitized-logger';
+import * as http from 'http';
 import * as https from 'https';
 import { config } from '../config/env.config';
 import { MetricsService } from '../monitoring/metrics.service';
@@ -152,7 +153,8 @@ export class DiscordService {
         timeout: DiscordService.WEBHOOK_TIMEOUT_MS,
       };
 
-      const req = https.request(options, res => {
+      const transport = url.protocol === 'https:' ? https : http;
+      const req = transport.request(options, res => {
         const chunks: Buffer[] = [];
         res.on('data', chunk => chunks.push(chunk));
         res.on('end', () => {

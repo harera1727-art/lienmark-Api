@@ -101,6 +101,13 @@ export class MigrationRunnerService {
     const batchDelayMs = options.batchDelayMs ?? 0;
     const dryRun = options.dryRun ?? false;
 
+    if (!Number.isInteger(batchSize) || batchSize <= 0) {
+      throw new BadRequestException('batchSize must be a positive integer');
+    }
+    if (!Number.isFinite(batchDelayMs) || batchDelayMs < 0) {
+      throw new BadRequestException('batchDelayMs must be a non-negative number');
+    }
+
     // A dry run only previews what would happen, so it's safe to let it surface a destructive
     // statement without `force` — the gate only has to stop an actual apply (#971).
     if (!dryRun) {

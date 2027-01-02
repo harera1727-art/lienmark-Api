@@ -97,11 +97,21 @@ export class MigrationStateStore implements OnModuleInit {
 
   async findById(runId: string): Promise<MigrationRun | undefined> {
     if (this.redis) {
+      let raw: string | null;
       try {
-        const raw = await this.redis.get(this.runKey(runId));
-        return raw ? (JSON.parse(raw) as MigrationRun) : undefined;
+        raw = await this.redis.get(this.runKey(runId));
       } catch (err) {
         this.logFallback('findById', err);
+        return this.runs.get(runId);
+      }
+      if (!raw) return undefined;
+      try {
+        return JSON.parse(raw) as MigrationRun;
+      } catch (err) {
+        this.logger.warn(
+          `Ignoring corrupt migration run ${runId}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        return undefined;
       }
     }
 
@@ -123,7 +133,14 @@ export class MigrationStateStore implements OnModuleInit {
           if (raw[i] === null) {
             staleIds.push(ids[i]);
           } else {
-            runs.push(JSON.parse(raw[i]!) as MigrationRun);
+            try {
+              runs.push(JSON.parse(raw[i]!) as MigrationRun);
+            } catch (err) {
+              this.logger.warn(
+                `Ignoring corrupt migration run ${ids[i]}: ${err instanceof Error ? err.message : String(err)}`,
+              );
+              staleIds.push(ids[i]);
+            }
           }
         }
 

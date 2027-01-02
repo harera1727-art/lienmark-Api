@@ -10,6 +10,7 @@ import {
   PUSH_PAYLOAD_LIMIT_BYTES,
   PushPayload,
 } from './push-payload';
+import { NotificationPayload, NotificationType } from './notification.types';
 
 /** Redis hash of the preferences a wallet has changed: `notifications:preferences:<address>`. */
 export const PREFERENCES_KEY_PREFIX = 'notifications:preferences:';
@@ -85,6 +86,15 @@ interface PushContent {
   type: 'dispute' | 'milestone' | 'security';
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 @Injectable()
 export class NotificationService {
   private readonly logger = new Logger(NotificationService.name);
@@ -105,10 +115,10 @@ export class NotificationService {
   private static readonly MAX_DIGEST_ENTRIES_PER_ADDRESS = 500;
 
   constructor(@Optional() @Inject(REDIS_CLIENT) private readonly redis: Redis | null = null) {
-    this.resendApiKey = process.env.RESEND_API_KEY || '';
-    this.resendApiUrl = process.env.RESEND_API_URL || 'https://api.resend.com/emails';
-    this.pushServerKey = process.env.PUSH_SERVER_KEY || '';
-    this.pushApiUrl = process.env.PUSH_API_URL || 'https://fcm.googleapis.com/fcm/send';
+    this.resendApiKey = process.env.RESEND_API_KEY || config.RESEND_API_KEY || '';
+    this.resendApiUrl = process.env.RESEND_API_URL || config.RESEND_API_URL;
+    this.pushServerKey = process.env.PUSH_SERVER_KEY || config.PUSH_SERVER_KEY || '';
+    this.pushApiUrl = process.env.PUSH_API_URL || config.PUSH_API_URL;
   }
 
   /**
@@ -162,6 +172,36 @@ export class NotificationService {
 
     this.logger.log(`Updated notification preferences for ${address}`);
     return this.getPreferences(address);
+  }
+
+  /**
+   * Generic notification dispatch used by domain services (e.g. deliverable comments).
+   * Respects the recipient's channel preferences and uses the shared retry/dead-letter path.
+   */
+  async notify(payload: NotificationPayload): Promise<boolean> {
+    const prefs = await this.getPreferences(payload.recipientAddress);
+    if (!prefs.emailEnabled && !prefs.pushEnabled) return false;
+
+    const category =
+      payload.type === NotificationType.DELIVERABLE_COMMENT_ADDED
+        ? 'milestoneNotifications'
+        : 'disputeAlerts';
+    if (category === 'milestoneNotifications' && !prefs.milestoneNotifications) return false;
+    if (category === 'disputeAlerts' && !prefs.disputeAlerts) return false;
+
+    const subject = `TrustFlow: ${payload.type.replace(/_/g, ' ')}`;
+    return this.deliver(
+      payload.recipientAddress,
+      category,
+      prefs,
+      subject,
+      `<p>${escapeHtml(payload.message)}</p>`,
+      {
+        body: payload.message,
+        url: this.appUrl(),
+        type: category === 'milestoneNotifications' ? 'milestone' : 'dispute',
+      },
+    );
   }
 
   /**
@@ -244,7 +284,7 @@ export class NotificationService {
   }
 
   private appUrl(...path: string[]): string {
-    const base = (process.env.FRONTEND_URL || 'https://trustflow.xyz').replace(/\/+$/, '');
+    const base = (process.env.FRONTEND_URL || config.FRONTEND_URL).replace(/\/+$/, '');
     return [base, ...path.map(encodeURIComponent)].join('/');
   }
 
@@ -285,7 +325,7 @@ export class NotificationService {
       await withRetry(
         () =>
           this.sendResendRequest({
-            from: process.env.EMAIL_FROM || 'noreply@trustflow.xyz',
+            from: process.env.EMAIL_FROM || config.EMAIL_FROM,
             to,
             subject,
             html: htmlBody,
@@ -641,7 +681,7 @@ ${rows}
         <td style="padding: 8px; border: 1px solid #ddd;">${data.reason}</td></tr>` : ''}
   </table>
   <p style="color: #e74c3c; font-weight: bold;">Action may be required to prevent default forfeiture.</p>
-  <p><a href="${process.env.FRONTEND_URL || 'https://trustflow.xyz'}/disputes/${data.escrowId}"
+  <p><a href="${process.env.FRONTEND_URL || config.FRONTEND_URL}/disputes/${data.escrowId}"
         style="background: #3498db; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px;">
     View Dispute
   </a></p>
@@ -675,7 +715,7 @@ ${rows}
   <p style="color: #e74c3c; font-weight: bold;">
     Failure to submit evidence by the deadline will result in default forfeiture.
   </p>
-  <p><a href="${process.env.FRONTEND_URL || 'https://trustflow.xyz'}/disputes/${data.escrowId}/evidence"
+  <p><a href="${process.env.FRONTEND_URL || config.FRONTEND_URL}/disputes/${data.escrowId}/evidence"
         style="background: #e67e22; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px;">
     Submit Evidence
   </a></p>

@@ -8,13 +8,11 @@ import { validateEnv, config } from './config/env.config';
 import { ShutdownService } from './common/shutdown/shutdown.service';
 import { SanitizedLogger } from './common/logging/sanitized-logger';
 import { SentryService } from './sentry/sentry.service';
-import { SentryExceptionFilter } from './common/filters/sentry-exception.filter';
+import { createDocsBasicAuth, isSwaggerEnabled } from './common/http/docs-security';
 import {
   enableRequestContextLogging,
   requestIdMiddleware,
 } from './common/logging/request-context';
-import { SorobanEventIndexerService } from './soroban-event-indexer/soroban-event-indexer.service';
-import { getCorsOrigin } from './cors.util';
 
 const logger = new SanitizedLogger('Bootstrap');
 
@@ -32,7 +30,7 @@ try {
 }
 
 // Initialize OpenTelemetry tracing early so all subsequent operations are traced
-initTracing();
+const otelSdk = initTracing();
 
 // Capture unhandled promise rejections before the app is ready
 process.on('unhandledRejection', (reason: unknown) => {
@@ -56,32 +54,16 @@ async function bootstrap() {
 
   const app = await NestFactory.create(AppModule);
   app.use(requestIdMiddleware);
+  app.enableShutdownHooks();
 
-  app.use(
-    helmet({
-      contentSecurityPolicy: {
-        directives: {
-          defaultSrc: ["'self'"],
-          scriptSrc: ["'self'", "'unsafe-inline'"],
-          styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", 'data:', 'https:'],
-          connectSrc: ["'self'", 'https:'],
-        },
-      },
-    }),
-  );
-
-  // Initialize Sentry via the injectable service so it shares the same instance
-  const sentryService = app.get(SentryService);
-  sentryService.init();
-
-  // Register global exception filter — captures 5xx errors to Sentry
-  app.useGlobalFilters(new SentryExceptionFilter(sentryService));
-
-  // Enable CORS
-  app.enableCors({
-    origin: getCorsOrigin(),
-    credentials: true,
+  // The whole HTTP-level stack — security headers, body limits, Sentry, the exception
+  // filter, request timeouts, metrics, CORS, validation, API versioning, Swagger, and the
+  // Soroban indexer — is applied by `configureApp`. Keeping one implementation means the
+  // production server and the e2e tests exercise the same middleware.
+  const docsAuth = createDocsBasicAuth(config.SWAGGER_USER, config.SWAGGER_PASSWORD);
+  configureApp(app, {
+    skipSwagger: !isSwaggerEnabled(config),
+    ...(docsAuth ? { docsAuth } : {}),
   });
 
   const swaggerEnabled = isSwaggerEnabled(config);

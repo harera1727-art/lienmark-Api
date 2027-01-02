@@ -26,7 +26,12 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { EscrowService } from './escrow.service';
+import {
+  ESCROW_STATUSES,
+  EscrowListFilter,
+  EscrowService,
+  EscrowStatus,
+} from './escrow.service';
 import { EscrowSweepService } from './escrow.sweep.service';
 import { DEFAULT_PAGE_LIMIT } from '../common/pagination';
 import { DisputeService, Juror } from './dispute.service';
@@ -48,6 +53,30 @@ import {
 
 // Reference to ensure ReleaseEscrowSchema is considered used (dead-code check requires import)
 void ReleaseEscrowSchema;
+
+/** Shape of `req.user` once `JwtAuthGuard` has run — see `JwtStrategy.validate()`. */
+interface AuthenticatedRequest {
+  user: { address: string; sub: string };
+import {
+  AddMilestoneSchema,
+  AssignJurorsSchema,
+  BatchApproveMilestoneSchema,
+  RaiseDisputeSchema,
+  RegisterJurorSchema,
+  ReviewDeliverableSchema,
+  SubmitDeliverableSchema,
+} from './escrow.dto';
+
+function parseBody<T>(schema: { parse: (data: unknown) => T }, body: unknown): T {
+  try {
+    return schema.parse(body);
+  } catch (err) {
+    if (err instanceof ZodError) {
+      throw new BadRequestException(err.errors[0]?.message ?? 'Invalid request body');
+    }
+    throw err;
+  }
+}
 
 interface AddMilestoneDto {
   title: string;
@@ -209,8 +238,12 @@ export class EscrowController {
   @ApiResponse({ status: 200, description: 'Batch approval result' })
   @ApiResponse({ status: 400, description: 'Invalid request body' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async batchApproveMilestones(@Body() body: { milestoneIds: string[]; signerAddress: string }) {
-    return this.escrowService.batchApproveMilestones(body.milestoneIds, body.signerAddress);
+  async batchApproveMilestones(@Body() body: unknown) {
+    const validated = parseBody(BatchApproveMilestoneSchema, body);
+    return this.escrowService.batchApproveMilestones(
+      validated.milestoneIds,
+      validated.signerAddress,
+    );
   }
 
   @Get(':id')
@@ -504,8 +537,9 @@ export class EscrowController {
     },
   })
   @ApiResponse({ status: 201, description: 'Milestone added' })
-  addMilestone(@Param('id') id: string, @Body() dto: AddMilestoneDto) {
-    return this.escrowService.addMilestone(id, dto.title, dto.amountXLM);
+  addMilestone(@Param('id') id: string, @Body() dto: unknown) {
+    const validated = parseBody(AddMilestoneSchema, dto);
+    return this.escrowService.addMilestone(id, validated.title, validated.amountXLM);
   }
 
   @Post(':id/milestones/:milestoneId/release')
@@ -561,14 +595,15 @@ export class EscrowController {
   submitDeliverable(
     @Param('id') id: string,
     @Param('milestoneId') milestoneId: string,
-    @Body() dto: SubmitDeliverableDto,
+    @Body() dto: unknown,
   ) {
+    const validated = parseBody(SubmitDeliverableSchema, dto);
     return this.deliverableService.submitDeliverable(
       id,
       milestoneId,
-      dto.fileRef,
-      dto.submittedBy,
-      dto.submitterComments,
+      validated.fileRef,
+      validated.submittedBy,
+      validated.submitterComments,
     );
   }
 
@@ -610,14 +645,15 @@ export class EscrowController {
   reviewDeliverable(
     @Param('id') id: string,
     @Param('revisionId') revisionId: string,
-    @Body() dto: ReviewDeliverableDto,
+    @Body() dto: unknown,
   ) {
+    const validated = parseBody(ReviewDeliverableSchema, dto);
     return this.deliverableService.reviewDeliverable(
       id,
       revisionId,
-      dto.decision,
-      dto.reviewerAddress,
-      dto.reviewerComments,
+      validated.decision,
+      validated.reviewerAddress,
+      validated.reviewerComments,
     );
   }
 
@@ -649,8 +685,9 @@ export class EscrowController {
   })
   @ApiResponse({ status: 400, description: 'Escrow already disputed or released' })
   @ApiResponse({ status: 404, description: 'Escrow not found' })
-  async raiseDispute(@Param('id') id: string, @Body() dto: RaiseDisputeDto) {
-    const escrow = await this.escrowService.raiseDispute(id, dto.reason);
+  async raiseDispute(@Param('id') id: string, @Body() dto: unknown) {
+    const validated = parseBody(RaiseDisputeSchema, dto);
+    const escrow = await this.escrowService.raiseDispute(id, validated.reason);
 
     await this.webhookService.dispatch(WebhookEvent.EscrowDisputed, {
       escrowId: escrow.id,
@@ -689,8 +726,9 @@ export class EscrowController {
     },
   })
   @ApiResponse({ status: 200, description: 'Juror assignments with conflict flags' })
-  assignJurors(@Param('id') id: string, @Body() dto: AssignJurorsDto) {
-    return this.disputeService.assignJurors(id, dto.count);
+  assignJurors(@Param('id') id: string, @Body() dto: unknown) {
+    const validated = parseBody(AssignJurorsSchema, dto);
+    return this.disputeService.assignJurors(id, validated.count);
   }
 
   @Get(':id/dispute/jurors')
@@ -753,8 +791,9 @@ export class JurorController {
     },
   })
   @ApiResponse({ status: 201, description: 'Juror registered' })
-  register(@Body() dto: RegisterJurorDto): Juror {
-    return this.disputeService.registerJuror(dto.address);
+  register(@Body() dto: unknown): Juror {
+    const validated = parseBody(RegisterJurorSchema, dto);
+    return this.disputeService.registerJuror(validated.address);
   }
 
   @Get()

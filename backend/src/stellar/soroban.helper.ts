@@ -13,7 +13,11 @@ export async function simulateTransaction(
 ): Promise<SorobanRpc.Api.SimulateTransactionResponse> {
   return withSorobanFailover(async endpoint => {
     const server = buildSorobanServer(endpoint);
-    const tx = new Transaction(xdr, Networks.TESTNET);
+    const networkPassphrase =
+      config.STELLAR_NETWORK === 'PUBLIC' || config.STELLAR_NETWORK === 'MAINNET'
+        ? Networks.PUBLIC
+        : Networks.TESTNET;
+    const tx = new Transaction(xdr, networkPassphrase);
     return server.simulateTransaction(tx);
   }, rpcUrl);
 }
@@ -21,7 +25,11 @@ export async function simulateTransaction(
 export function isSimulationError(
   result: SorobanRpc.Api.SimulateTransactionResponse,
 ): result is SorobanRpc.Api.SimulateTransactionErrorResponse {
-  return false;
+  return (
+    'error' in result &&
+    typeof (result as { error?: unknown }).error === 'string' &&
+    (result as { error: string }).error.length > 0
+  );
 }
 
 /**

@@ -28,6 +28,10 @@ export class SorobanEventIndexerController {
   @ApiResponse({ status: 200, description: 'List of indexed events' })
   getEvents(@Query('limit') limit?: string, @Query('cursor') cursor?: string) {
     const parsedLimit = limit === undefined ? DEFAULT_EVENT_LIMIT : Number.parseInt(limit, 10);
+    const trimmedCursor = cursor?.trim();
+    if (trimmedCursor !== undefined && trimmedCursor.length > 512) {
+      throw new BadRequestException("Query param 'cursor' must be at most 512 characters");
+    }
 
     if (
       limit === undefined ||
@@ -37,7 +41,7 @@ export class SorobanEventIndexerController {
         parsedLimit >= 1 &&
         parsedLimit <= MAX_EVENT_LIMIT)
     ) {
-      return this.indexerService.getEvents(parsedLimit, cursor);
+      return this.indexerService.getEvents(parsedLimit, trimmedCursor || undefined);
     }
 
     throw new BadRequestException(

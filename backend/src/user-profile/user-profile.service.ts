@@ -216,7 +216,6 @@ export class UserProfileService implements OnModuleInit {
     if (dto.socialLinks !== undefined) {
       profile.socialLinks = { ...profile.socialLinks, ...dto.socialLinks };
     }
-    if (dto.status !== undefined) profile.status = dto.status;
 
     profile.updatedAt = new Date().toISOString();
     await this.persist(profile);

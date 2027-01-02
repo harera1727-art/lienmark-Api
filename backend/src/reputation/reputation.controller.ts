@@ -19,6 +19,9 @@ import {
 import { ReputationService } from './reputation.service';
 import { ReputationScoreBreakdownResponseDto, ReputationScoreResponseDto } from './reputation.dto';
 import { REPUTATION_LEADERBOARD_DEFAULT_LIMIT } from './reputation.types';
+
+/** Upper bound for leaderboard reads so a caller cannot request every wallet at once. */
+const REPUTATION_LEADERBOARD_MAX_LIMIT = 100;
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { isAdminAddress } from '../admin/admin-addresses.util';
 import { config } from '../config/env.config';
@@ -60,9 +63,10 @@ export class ReputationController {
   @Header('Cache-Control', 'no-store')
   getLeaderboard(@Query('limit') limit?: string) {
     const parsed = Number(limit);
+    const normalized = limit !== undefined && Number.isFinite(parsed) ? Math.floor(parsed) : NaN;
     const effectiveLimit =
-      limit !== undefined && Number.isFinite(parsed) && parsed > 0
-        ? parsed
+      Number.isFinite(normalized) && normalized > 0
+        ? Math.min(normalized, REPUTATION_LEADERBOARD_MAX_LIMIT)
         : REPUTATION_LEADERBOARD_DEFAULT_LIMIT;
     return this.reputationService.getLeaderboard(effectiveLimit);
   }

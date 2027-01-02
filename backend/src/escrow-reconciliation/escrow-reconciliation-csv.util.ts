@@ -28,10 +28,13 @@ export function escapeReconciliationCsvField(value: unknown): string {
     return '';
   }
   const str = typeof value === 'string' ? value : JSON.stringify(value);
-  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
-    return `"${str.replace(/"/g, '""')}"`;
+  // Prevent spreadsheet formula injection: prefix cells that start with a formula
+  // trigger character with an apostrophe so Excel/Sheets treat them as text.
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  if (safe.includes(',') || safe.includes('"') || safe.includes('\n') || safe.includes('\r')) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return str;
+  return safe;
 }
 
 export function formatReconciliationReportCsv(rows: ReconciliationCsvRow[]): string {

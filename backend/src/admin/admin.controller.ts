@@ -45,8 +45,9 @@ export class AdminController {
   @ApiResponse({ status: 401, description: 'Missing or invalid JWT' })
   @ApiResponse({ status: 403, description: 'Caller is authenticated but not an admin address' })
   getEscrowAnalytics(@Query('limit') limit?: string | number, @Query('cursor') cursor?: string) {
-    const parsedLimit = limit !== undefined ? parseInt(String(limit), 10) : 50;
-    if (isNaN(parsedLimit) || parsedLimit <= 0) {
+    const rawLimit = limit === undefined ? '50' : String(limit).trim();
+    const parsedLimit = /^\d+$/.test(rawLimit) ? Number(rawLimit) : NaN;
+    if (!Number.isSafeInteger(parsedLimit) || parsedLimit <= 0) {
       throw new BadRequestException('limit must be a positive integer');
     }
     return this.adminService.getEscrowAnalytics(parsedLimit, cursor);
