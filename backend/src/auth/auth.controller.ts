@@ -158,11 +158,20 @@ export class AuthController {
     const header = req.headers.authorization;
     const token = (Array.isArray(header) ? header[0] : header)?.replace(/^Bearer\s+/i, '').trim();
     if (!token) throw new UnauthorizedException('Missing token');
-    const { exp } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')) as {
-      exp?: number;
-    };
-    // Without `exp`, fall back to the 24h signing default in AuthModule.
-    const ttl = exp ? exp - Math.floor(Date.now() / 1000) : 24 * 60 * 60;
+    const payloadSegment = token.split('.')[1];
+    if (!payloadSegment) throw new UnauthorizedException('Malformed token');
+    let exp: number | undefined;
+    try {
+      const payload = JSON.parse(Buffer.from(payloadSegment, 'base64url').toString('utf8')) as {
+        exp?: unknown;
+      };
+      exp = typeof payload.exp === 'number' && Number.isFinite(payload.exp) ? payload.exp : undefined;
+    } catch {
+      throw new UnauthorizedException('Malformed token');
+    }
+    // Without a valid `exp`, fall back to the 24h signing default in AuthModule.
+    const remaining = exp !== undefined ? exp - Math.floor(Date.now() / 1000) : 24 * 60 * 60;
+    const ttl = Math.min(Math.max(remaining, 1), 24 * 60 * 60);
     await revokeToken(this.redis, token, ttl);
   }
 }
