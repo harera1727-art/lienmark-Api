@@ -94,10 +94,14 @@ export class ProviderHealthService {
       const key = `provider-health:${providerName}`;
       const raw = await this.redis.hgetall(key);
 
-      const successCount = parseInt(raw.successCount ?? '0', 10);
-      const failureCount = parseInt(raw.failureCount ?? '0', 10);
-      const totalLatencyMs = parseInt(raw.totalLatencyMs ?? '0', 10);
-      const totalRequests = parseInt(raw.totalRequests ?? '0', 10);
+      const parseCount = (value: string | undefined): number => {
+        const parsed = Number.parseInt(value ?? '0', 10);
+        return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+      };
+      const successCount = parseCount(raw.successCount);
+      const failureCount = parseCount(raw.failureCount);
+      const totalLatencyMs = parseCount(raw.totalLatencyMs);
+      const totalRequests = parseCount(raw.totalRequests);
       const averageLatencyMs = totalRequests > 0 ? Math.round(totalLatencyMs / totalRequests) : 0;
 
       // Determine overall status
