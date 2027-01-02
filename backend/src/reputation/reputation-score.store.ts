@@ -43,11 +43,21 @@ export class ReputationScoreStore implements OnModuleInit {
 
   async get(address: string): Promise<ReputationScoreRecord | undefined> {
     if (this.redis) {
+      let raw: string | null;
       try {
-        const raw = await this.redis.get(this.key(address));
-        return raw ? (JSON.parse(raw) as ReputationScoreRecord) : undefined;
+        raw = await this.redis.get(this.key(address));
       } catch (err) {
         this.logFallback('get', err);
+        return this.records.get(address);
+      }
+      if (!raw) return undefined;
+      try {
+        return JSON.parse(raw) as ReputationScoreRecord;
+      } catch (err) {
+        this.logger.warn(
+          `Ignoring corrupt reputation score for ${address}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        return undefined;
       }
     }
 
@@ -78,9 +88,19 @@ export class ReputationScoreStore implements OnModuleInit {
         const addresses = await this.redis.smembers(SCORES_INDEX_KEY);
         if (addresses.length === 0) return [];
         const raw = await this.redis.mget(...addresses.map(a => this.key(a)));
-        return raw
-          .filter((r): r is string => r !== null)
-          .map(r => JSON.parse(r) as ReputationScoreRecord);
+        const records: ReputationScoreRecord[] = [];
+        for (let i = 0; i < raw.length; i++) {
+          const entry = raw[i];
+          if (entry === null) continue;
+          try {
+            records.push(JSON.parse(entry) as ReputationScoreRecord);
+          } catch (err) {
+            this.logger.warn(
+              `Ignoring corrupt reputation score for ${addresses[i]}: ${err instanceof Error ? err.message : String(err)}`,
+            );
+          }
+        }
+        return records;
       } catch (err) {
         this.logFallback('findAll', err);
       }
