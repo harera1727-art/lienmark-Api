@@ -103,9 +103,14 @@ export class EscrowReconciliationService {
         contractEscrowId: escrow.contractEscrowId as string,
         escrow,
       })),
-      ...extraContractEscrowIds
-        .filter(contractEscrowId => !knownIds.has(contractEscrowId))
-        .map(contractEscrowId => ({ contractEscrowId })),
+      ...Array.from(
+        new Set(
+          extraContractEscrowIds
+            .filter((id): id is string => typeof id === 'string')
+            .map(id => id.trim())
+            .filter(id => id.length > 0 && !knownIds.has(id)),
+        ),
+      ).map(contractEscrowId => ({ contractEscrowId })),
     ];
 
     // Limit parallel reconciliation queries to maximum 3 concurrent connections as per #657
