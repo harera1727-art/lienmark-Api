@@ -60,6 +60,8 @@ export interface DisputeSaga {
   votingDeadline?: string;
   verdict?: DisputeVerdict;
   payoutTxHash?: string;
+  /** Arweave transaction ID of the archived dispute record, set after payout. */
+  arweaveTxId?: string;
   /** Evidence packages pinned during the dispute, in submission order. */
   evidence?: DisputeEvidence[];
   stepHistory: SagaStepRecord[];
