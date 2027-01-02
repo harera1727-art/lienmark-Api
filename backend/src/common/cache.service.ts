@@ -156,8 +156,13 @@ export class CacheService {
       }
     }
 
-    // Local cache pattern matching
-    const regex = new RegExp(pattern.replace('*', '.*'));
+    // Local cache pattern matching. Escape regex metacharacters so only `*` acts as a
+    // wildcard, and replace every `*` (string replace only changes the first match).
+    const escapedPattern = pattern
+      .split('*')
+      .map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('.*');
+    const regex = new RegExp(`^${escapedPattern}$`);
     for (const key of this.localCache.keys()) {
       if (regex.test(key)) {
         this.localCache.delete(key);
