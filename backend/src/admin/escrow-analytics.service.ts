@@ -7,6 +7,12 @@ import { MetricsService } from '../monitoring/metrics.service';
 import { EscrowService } from '../escrow/escrow.service';
 import { EscrowEntity } from '../escrow/escrow.entity';
 
+const parseNonNegativeInt = (value: string | null): number => {
+  if (value === null) return 0;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+};
+
 const DEFAULT_PAGE_LIMIT = 50;
 const MAX_PAGE_LIMIT = 200;
 
@@ -58,7 +64,7 @@ export class EscrowAnalyticsService {
 
     // Use Redis counters for total count if available
     const redisTotal = await this.redis?.get('escrow:total_count');
-    const total = redisTotal ? Math.max(parseInt(redisTotal, 10), 0) : 0;
+    const total = parseNonNegativeInt(redisTotal ?? null);
 
     // Get status breakdown from Redis counters per status
     const statuses = ['pending', 'active', 'released', 'disputed', 'cancelled'];
@@ -69,7 +75,7 @@ export class EscrowAnalyticsService {
       for (const status of statuses) {
         const countKey = `escrow:count:${status}`;
         const count = await this.redis.get(countKey);
-        byStatus[status] = count ? Math.max(parseInt(count, 10), 0) : 0;
+        byStatus[status] = parseNonNegativeInt(count ?? null);
       }
     } else {
       // Fall back to service query if no Redis
@@ -93,10 +99,10 @@ export class EscrowAnalyticsService {
       try {
         const parts = cursor.split(':');
         if (parts.length >= 2) {
-          cursorScore = parseFloat(parts[0]);
+          cursorScore = /^\d+(?:\.\d+)?$/.test(parts[0]) ? Number(parts[0]) : NaN;
           cursorId = parts.slice(1).join(':');
         } else {
-          cursorScore = parseFloat(cursor);
+          cursorScore = /^\d+(?:\.\d+)?$/.test(cursor) ? Number(cursor) : NaN;
         }
         // Validate that cursorScore is a valid number (#1051)
         if (!Number.isFinite(cursorScore)) {
@@ -129,7 +135,8 @@ export class EscrowAnalyticsService {
       if (cursorScore !== undefined && cursorId !== undefined) {
         for (const id of rangeResults) {
           const score = await this.redis.zscore('escrows:index', id);
-          const numScore = score !== null ? parseFloat(score) : 0;
+          const parsedScore = score !== null ? Number(score) : 0;
+          const numScore = Number.isFinite(parsedScore) ? parsedScore : 0;
           if (numScore > cursorScore || (numScore === cursorScore && id > cursorId)) {
             filteredIds.push(id);
           }
