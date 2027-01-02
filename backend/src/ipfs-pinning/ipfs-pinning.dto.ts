@@ -8,6 +8,7 @@ import {
   Min,
   Max,
   MaxLength,
+  Matches,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import {
@@ -49,6 +50,9 @@ export class PinContentDto {
   })
   @IsOptional()
   @IsString()
+  @Matches(/^b[a-z2-7]{58}$/, {
+    message: 'expectedCid must be a CIDv1 raw/sha2-256 string computed from the content',
+  })
   expectedCid?: string;
 
   @ApiPropertyOptional({
