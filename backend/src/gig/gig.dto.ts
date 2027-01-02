@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { GigCategory, GigStatus, MAX_GIG_SEARCH_LIMIT } from './gig.entity';
+import { XLM_AMOUNT_FORMAT_MESSAGE, XLM_AMOUNT_REGEX } from '../common/amount';
 
 const STELLAR_ADDRESS_REGEX = /^G[A-Z2-7]{55}$/;
 
