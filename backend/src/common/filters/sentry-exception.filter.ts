@@ -167,7 +167,9 @@ export class SentryExceptionFilter implements ExceptionFilter {
 
     // Resolve the correlation ID from the request object first (set by middleware),
     // then fall back to the AsyncLocalStorage context.
-    const correlationId = request.correlationId ?? this.correlationIdStore?.get();
+    const correlationId =
+      (request as Request & { correlationId?: string }).correlationId ??
+      this.correlationIdStore?.get();
 
     // Send 5xx errors and unexpected/unrecognized exceptions to Sentry — matches an
     // HttpException's own client-vs-server split for the errors above with a known 4xx status.
