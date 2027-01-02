@@ -67,7 +67,12 @@ export class AdminAddressRegistryService implements OnModuleInit, OnModuleDestro
     this.revoked.add(normalized);
     this.granted.delete(normalized);
     if (this.redis) {
-      await this.redis.multi().sadd(REVOKED_KEY, normalized).srem(GRANTED_KEY, normalized).exec();
+      const results = await this.redis
+        .multi()
+        .sadd(REVOKED_KEY, normalized)
+        .srem(GRANTED_KEY, normalized)
+        .exec();
+      this.assertTransactionOk(results);
     }
   }
 
@@ -88,7 +93,12 @@ export class AdminAddressRegistryService implements OnModuleInit, OnModuleDestro
     this.granted.add(normalized);
     this.revoked.delete(normalized);
     if (this.redis) {
-      await this.redis.multi().sadd(GRANTED_KEY, normalized).srem(REVOKED_KEY, normalized).exec();
+      const results = await this.redis
+        .multi()
+        .sadd(GRANTED_KEY, normalized)
+        .srem(REVOKED_KEY, normalized)
+        .exec();
+      this.assertTransactionOk(results);
     }
     await this.notifyGrant(normalized);
   }
@@ -108,6 +118,16 @@ export class AdminAddressRegistryService implements OnModuleInit, OnModuleDestro
       this.logger.warn(
         `Failed to notify ${address} of its admin role grant: ${err instanceof Error ? err.message : String(err)}`,
       );
+    }
+  }
+
+  private assertTransactionOk(results: Array<[Error | null, unknown]> | null): void {
+    if (!results) {
+      throw new Error('Redis transaction aborted (exec() returned null)');
+    }
+    const failed = results.find(([err]) => err);
+    if (failed) {
+      throw new Error(`Redis transaction command failed: ${failed[0]!.message}`);
     }
   }
 
