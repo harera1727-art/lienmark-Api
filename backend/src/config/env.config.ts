@@ -446,6 +446,31 @@ const EnvSchema = z
         'Timeout (ms) for outbound email/push notification requests before the attempt is ' +
         'aborted and classified as a retryable transient failure (#975). Default 10s.',
       ),
+    RESEND_API_KEY: z
+      .string()
+      .optional()
+      .describe('Resend API key for outbound email notifications'),
+    RESEND_API_URL: z
+      .string()
+      .url()
+      .default('https://api.resend.com/emails')
+      .describe('Resend email API endpoint'),
+    PUSH_SERVER_KEY: z.string().optional().describe('FCM server key for push notifications'),
+    PUSH_API_URL: z
+      .string()
+      .url()
+      .default('https://fcm.googleapis.com/fcm/send')
+      .describe('Push notification API endpoint'),
+    FRONTEND_URL: z
+      .string()
+      .url()
+      .default('https://trustflow.xyz')
+      .describe('Frontend base URL used in notification links'),
+    EMAIL_FROM: z
+      .string()
+      .min(1)
+      .default('noreply@trustflow.xyz')
+      .describe('From address for outbound notification emails'),
     WEBHOOK_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
     WEBHOOK_RELAY_BATCH_SIZE: z.coerce.number().int().positive().default(50),
     WEBHOOK_RELAY_LEASE_MS: z.coerce.number().int().positive().default(30_000),
