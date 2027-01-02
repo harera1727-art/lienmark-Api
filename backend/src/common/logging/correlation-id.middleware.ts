@@ -78,7 +78,9 @@ export class CorrelationIdMiddleware implements NestMiddleware {
         const wrapped = typeof callback === 'function'
           ? () => this.store.run(correlationId, () => (callback as Function)(...args))
           : callback;
-        return originalSetImmediate(wrapped) as any;
+        return (originalSetImmediate as (cb: (...args: unknown[]) => void) => NodeJS.Immediate)(
+          wrapped as unknown as (...args: unknown[]) => void,
+        ) as any;
       }) as any;
 
       try {
