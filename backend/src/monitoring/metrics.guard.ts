@@ -26,6 +26,10 @@ export class MetricsGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const token = config.METRICS_AUTH_TOKEN;
     if (!token) {
+      if (config.NODE_ENV === 'production') {
+        this.logger.error('METRICS_AUTH_TOKEN is not set in production; denying /metrics access');
+        throw new UnauthorizedException('Metrics access requires a valid bearer token');
+      }
       return true;
     }
 
