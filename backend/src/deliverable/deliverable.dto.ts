@@ -45,7 +45,12 @@ export const UploadDeliverableSchema = z
             .string()
             .refine(isValidIpfsCid, { message: 'attachment fileHash must be a valid IPFS CID' })
             .optional(),
-          content: z.string().min(1).max(MAX_BASE64_CONTENT_LENGTH).optional(),
+          content: z
+            .string()
+            .min(1)
+            .max(MAX_BASE64_CONTENT_LENGTH)
+            .refine(isBase64, { message: 'attachment content must be valid base64' })
+            .optional(),
         }),
       )
       .max(
